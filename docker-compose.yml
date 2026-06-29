@@ -1,4 +1,21 @@
 services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      - POSTGRES_USER=gis
+      - POSTGRES_PASSWORD=gis
+      - POSTGRES_DB=gis_uust
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gis -d gis_uust"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
   backend:
     build: ./backend
     ports:
@@ -6,6 +23,12 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
+    environment:
+      - PORT=3000
+      - DATABASE_URL=postgres://gis:gis@db:5432/gis_uust
+    depends_on:
+      db:
+        condition: service_healthy
 
   frontend:
     build: ./frontend
@@ -14,5 +37,10 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+    environment:
+      - VITE_API_URL=http://localhost:3000
     depends_on:
       - backend
+
+volumes:
+  pgdata:
